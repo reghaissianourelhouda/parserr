@@ -1,45 +1,49 @@
 """
-Runs the existing scanner, then passes its generated token file to the parser.
-
-Keep scanner.py in the same folder as this file.
+Main program: imports the submitted scanner without modifying it.
+The scanner's existing final lines generate the two token files automatically.
+Then this file sends those token files to the recursive-descent parser.
 """
 
-from pathlib import Path
-
-from scanner import analyze_file
+import scanner  # Runs the scanner's existing correct/incorrect test calls.
 from parser import parse_token_file, ParserError
 
 
-def main():
-    source_file = input("Enter source file name: ").strip()
-    if not source_file:
-        print("No source file was provided.")
-        return
-
-    source_path = Path(source_file)
-    if not source_path.is_file():
-        print(f"Source file not found: {source_file}")
-        return
-
-    token_file = source_path.stem + "_tokens.txt"
-    error_file = source_path.stem + "_errors.txt"
-
-    # Scanner creates both output files automatically.
-    analyze_file(str(source_path), token_file, error_file)
-
-    # Do not run the parser if the scanner found lexical errors.
-    error_text = Path(error_file).read_text(encoding="utf-8")
-    if "No errors found" not in error_text:
-        print("\nLexical errors were found. Parsing was stopped.")
-        print(f"See: {error_file}")
-        return
-
+def check_program(token_file, error_file, label):
     try:
+        with open(error_file, "r", encoding="utf-8") as file:
+            lexical_errors = file.read()
+
+        if "No errors found" not in lexical_errors:
+            print(f"\n{label}: lexical errors found.")
+            print(f"Check {error_file}")
+            return
+
         parse_token_file(token_file)
-        print("\nProgram accepted: no syntax errors found.")
+        print(f"\n{label}: Program accepted (no syntax errors).")
+
     except ParserError as exc:
-        print(f"\n{exc}")
+        print(f"\n{label}: Syntax error.")
+        print(exc)
+
+    except FileNotFoundError as exc:
+        print(f"\nMissing generated file: {exc.filename}")
+        print("Check that the source files and scanner.py are in the same folder.")
+
+
+def main():
+    check_program(
+        "Scanner1_tokens.txt",
+        "Scanner1_errors.txt",
+        "Correct program"
+    )
+
+    check_program(
+        "Scanner2_tokens.txt",
+        "Scanner2_errors.txt",
+        "Incorrect program"
+    )
 
 
 if __name__ == "__main__":
     main()
+
