@@ -13,12 +13,12 @@ def check_program(source_file, rules_file, label):
         print(f"File error: {exc}")
 def main():
     check_program(
-        "Parser1_correct.txt",
+        "parser_correct.txt",
         "parser_correct_rules.txt",
         "Correct Parser program"
     )
     check_program(
-        "Parser2_incorrect.txt",
+        "parser_incorrect.txt",
         "parser_incorrect_rules.txt",
         "Incorrect Parser program"
     )
