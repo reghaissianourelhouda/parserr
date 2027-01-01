@@ -1,50 +1,44 @@
+"""
+Runs the existing scanner, then passes its generated token file to the parser.
 
-from scanner import analyze_source
-from parser import Parser
+Keep scanner.py in the same folder as this file.
+"""
 
+from pathlib import Path
 
-def compile_source(source):
-    # Lexical Analysis
-    tokens, scanner_errors = analyze_source(source)
-
-    if scanner_errors:
-        print("Lexical Errors:")
-        for error in scanner_errors:
-            print(error)
-        return
-
-    print("Tokens:")
-    for token in tokens:
-        print(token)
-
-    # Syntax Analysis
-    print("\nSyntax Analysis:")
-
-    try:
-        parser = Parser(tokens)
-        rules = parser.parse()
-
-        print("The program is syntactically correct.")
-        print("\nApplied Grammar Rules:")
-
-        for rule in rules:
-            print(rule)
-
-    except SyntaxError as error:
-        print(error)
+from scanner import analyze_file
+from parser import parse_token_file, ParserError
 
 
 def main():
-    filename = input("Enter source file name: ")
+    source_file = input("Enter source file name: ").strip()
+    if not source_file:
+        print("No source file was provided.")
+        return
+
+    source_path = Path(source_file)
+    if not source_path.is_file():
+        print(f"Source file not found: {source_file}")
+        return
+
+    token_file = source_path.stem + "_tokens.txt"
+    error_file = source_path.stem + "_errors.txt"
+
+    # Scanner creates both output files automatically.
+    analyze_file(str(source_path), token_file, error_file)
+
+    # Do not run the parser if the scanner found lexical errors.
+    error_text = Path(error_file).read_text(encoding="utf-8")
+    if "No errors found" not in error_text:
+        print("\nLexical errors were found. Parsing was stopped.")
+        print(f"See: {error_file}")
+        return
 
     try:
-        with open(filename, "r", encoding="utf-8") as file:
-            source = file.read()
-
-        compile_source(source)
-
-    except FileNotFoundError:
-        print("File not found:", filename)
+        parse_token_file(token_file)
+        print("\nProgram accepted: no syntax errors found.")
+    except ParserError as exc:
+        print(f"\n{exc}")
 
 
 if __name__ == "__main__":
