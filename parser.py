@@ -7,47 +7,37 @@ def tokenize(source):
     tokens = []
     pattern = re.compile(r"""
     (?P<SPACE>\s+)|
-    (?P<STRING>'[^'\n]*'|
-    "[^"\n]*"|
-    ‘[^’\n]*’|
-    “[^”\n]*”)|
-    (?P<NUMBER>\d+(?:\.\d+)?)|
-    (?P<IDENTIFIER>[A-Za-z_][A-Za-z0-9_]*)|
-    (?P<OPERATOR>:=|>=|<=|<>|[+\-*/<>=])|
-    (?P<SYMBOL>[.,;()])""", re.VERBOSE)
+    (?P<STRING>‘[^’\n]*’)|
+    (?P<WORD>[A-Za-z0-9]+)|
+    (?P<SYMBOL>[+\-*/<>=.,;()])""", re.VERBOSE)
     position = 0
     line_number = 1
     while position < len(source):
         match = pattern.match(source, position)
         if not match:
-            column = position - source.rfind("\n", 0, position)
-            raise ParserError(f"Unknown character {source[position]!r} at line {line_number}, column {column}")
+            raise ParserError(f"Unknown character {source[position]!r} at line {line_number}")
         token_type = match.lastgroup
         value = match.group()
-        token_line = line_number
-        line_number += value.count("\n")
         position = match.end()
         if token_type == "SPACE":
-            continue
-        if token_type == "STRING":
-            tokens.append((value, "String", token_line))
-        elif token_type == "NUMBER":
-            if "." in value:
-                integer_part, decimal_part = value.split(".")
-                tokens.append((integer_part, "Constant", token_line))
-                tokens.append((".", "special character", token_line))
-                tokens.append((decimal_part, "Constant", token_line))
-            else:
-                tokens.append((value, "Constant", token_line))
-        elif token_type == "IDENTIFIER":
-            if value.lower() in KEYWORDS:
-                tokens.append((value.lower(), "keyword", token_line))
-            elif value[0].isupper():
-                tokens.append((value, "C_identifier", token_line))
-            else:
-                tokens.append((value, "L_identifier", token_line))
-        elif token_type in ("OPERATOR", "SYMBOL"):
-            tokens.append((value, "special character", token_line))
+            line_number += value.count("\n")
+        elif token_type == "STRING":
+            tokens.append(("‘", "special character", line_number))
+            if value[1:-1]:
+                tokens.append((value[1:-1], "String", line_number))
+            tokens.append(("’", "special character", line_number))
+        elif token_type == "SYMBOL":
+            tokens.append((value, "special character", line_number))
+        elif value.lower() in KEYWORDS:
+            tokens.append((value.lower(), "keyword", line_number))
+        elif value.isdigit():
+            tokens.append((value, "Constant", line_number))
+        elif value[0].isalpha() and value[-1].isalpha():
+            tokens.append((value, "L_identifier", line_number))
+        elif value[0].isdigit() and value[-1].isdigit():
+            tokens.append((value, "C_identifier", line_number))
+        else:
+            raise ParserError(f"Invalid identifier {value!r} at line {line_number}")
     return tokens
 class Parser:
     def __init__(self, tokens):
@@ -170,18 +160,24 @@ class Parser:
         else:
             self.record("Q' -> epsilon")
     def parse_F(self):
-        self.record("F -> T G | H")
-        if  self.is_number():
+        if self.is_number():
+            self.record("F -> T G")
             self.parse_T()
             self.parse_G()
-        else:
+        elif self.match_value("‘"):
+            self.record("F -> ‘ H ’")
+            self.advance()
             self.parse_H()
-    def parse_H(self):
-        self.record("H -> string")
-        if self.current() is not None and self.kind() == "String":
-           self.advance()
+            self.expect_value("’")
         else:
-           self.error("Expected a string")
+            self.error("Expected a constant or ‘")
+    # H -> string | epsilon
+    def parse_H(self):
+        if self.kind() == "String":
+            self.record("H -> string")
+            self.advance()
+        else:
+            self.record("H -> epsilon")
     # T -> constant
     def parse_T(self):
         self.record("T -> constant")
@@ -248,7 +244,7 @@ class Parser:
             self.parse_R()
     # R -> O E | epsilon
     def parse_R(self):
-        if self.value() in ("=", "<>", "<", ">", "<=", ">="):
+        if self.value() in ("=", "<", ">"):
             self.record("R -> O E")
             self.parse_O()
             self.parse_E()
@@ -256,8 +252,8 @@ class Parser:
             self.record("R -> epsilon")
     # O -> comparison operator
     def parse_O(self):
-        self.record("O -> comparison operator")
-        if self.value() in ("=", "<>", "<", ">", "<=", ">="):
+        if self.value() in ("=", "<", ">"):
+            self.record("O -> " + self.value())
             self.advance()
         else:
             self.error("Expected a comparison operator")
