@@ -196,18 +196,19 @@ class Parser:
             self.record("Q' -> epsilon")
     # F -> T G | string
     # G -> . T | epsilon
-    def parse_F(self):
-        if self.kind() == "String":
-            self.record("F -> string")
-            self.advance()
-            return
-        self.record("F -> T G")
-        self.expect_number()
-        if self.match_value("."):
-            self.record("G -> . T")
-            self.expect_number()
-        else:
-            self.record("G -> epsilon")
+   def parse_F(self):
+    self.record("F -> T G | H")
+    if self.is_number():
+        self.parse_T()
+        self.parse_G()
+    else:
+        self.parse_H()
+   def parse_H(self):
+        self.record("H -> string")
+    if self.current() is not None and self.kind() == "String":
+        self.advance()
+    else:
+        self.error("Expected a string")
     # I -> N = Z ; I
     #    | for N = T , T do I ; I
     #    | epsilon
